@@ -5,6 +5,28 @@ from django.utils.translation import gettext_lazy as _
 from django.utils import timezone
 from django.core.validators import RegexValidator
 from .managers import UserManager
+import magic
+
+MIME_TYPE_LABELS = {
+    "application/pdf": "PDF Document",
+    "image/jpeg": "JPEG Image",
+    "image/png": "PNG Image",
+    "image/jpg": "JPG Image",
+    "application/msword": "Word Document (.doc)",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word Document (.docx)",
+    "text/plain": "Text File",
+    "application/zip": "ZIP Archive",
+    # Add more as needed
+}
+
+
+def get_mime_label(file):
+    """Detect MIME type and return user-friendly label using python-magic"""
+    mime = magic.Magic(mime=True)
+    file.seek(0)
+    mime_type = mime.from_buffer(file.read())
+    file.seek(0)  # reset file pointer
+    return MIME_TYPE_LABELS.get(mime_type, f"Unknown ({mime_type})")
 
 class User(AbstractBaseUser, PermissionsMixin):
     groups = models.ManyToManyField(
@@ -82,17 +104,10 @@ class Document(models.Model):
     
     def save(self, *args, **kwargs):
         if self.file:
-            # Get file size in bytes
             self.size = self.file.size
-            
-            # Get file type from MIME type
-            mime_type = self.file.content_type
+            mime_type = get_mime_label(self.file)
             if mime_type:
                 self.type = mime_type
-            else:
-                # Fallback to file extension if MIME type is not available
-                import mimetypes
-                extension = self.file.name.split('.')[-1].lower()
-                self.type = mimetypes.types_map.get(f'.{extension}', 'application/octet-stream')
         
         super().save(*args, **kwargs)
+        
