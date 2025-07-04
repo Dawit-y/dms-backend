@@ -1,4 +1,3 @@
-from rest_framework import serializers
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer
 from djoser.serializers import UserSerializer as BaseUserSerializer
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -6,13 +5,22 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 class UserCreateSerializer(BaseUserCreateSerializer):
     class Meta(BaseUserCreateSerializer.Meta):
-        fields = ['id','password', 'email', 'first_name', 'last_name','phone_number', "is_staff"]
-    
+        fields = [
+            "id",
+            "password",
+            "email",
+            "first_name",
+            "last_name",
+            "phone_number",
+            "is_staff",
+        ]
+
+
 class UserSerializer(BaseUserSerializer):
-    
     class Meta(BaseUserSerializer.Meta):
-        fields = ['id', 'email', 'first_name', 'last_name']
+        fields = ["id", "email", "first_name", "last_name"]
         ref_name = "user_serializer"
+
 
 class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
