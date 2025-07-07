@@ -3,13 +3,15 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework import generics, permissions
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView, status
+from rest_framework.viewsets import ModelViewSet
 from rest_framework.response import Response
-from .models import User, Document
-from .serializers import DocumentSerializer
-from .user_serializer import UserSerializer
-
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView
+
+from .models import User, Document, Project
+from .serializers import DocumentSerializer, ProjectSerializer
+from .user_serializer import UserSerializer
+from .filters import ProjectFilter
 from .user_serializer import MyTokenObtainPairSerializer
 
 
@@ -101,17 +103,11 @@ class UserListView(generics.ListCreateAPIView):
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-    def get_queryset(self):
-        return User.objects.filter(id=self.request.user.id)
-
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = User.objects.all()
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        return User.objects.filter(id=self.request.user.id)
 
 
 class DocumentListView(generics.ListCreateAPIView):
@@ -134,3 +130,9 @@ class DocumentDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         return Document.objects.filter(user=self.request.user)
+
+
+class ProjectViewSet(ModelViewSet):
+    queryset = Project.objects.all()
+    serializer_class = ProjectSerializer
+    filterset_class = ProjectFilter

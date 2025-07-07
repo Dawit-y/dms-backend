@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Document
+from .models import User, Document, Project
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -35,3 +35,10 @@ class DocumentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["size", "type", "user", "created_at", "updated_at"]
+
+
+class ProjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Project
+        fields = ["id", "title", "budget", "description", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]

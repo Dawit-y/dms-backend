@@ -118,3 +118,18 @@ class Document(models.Model):
                 self.type = mime_type
 
         super().save(*args, **kwargs)
+
+
+class Project(models.Model):
+    title = models.CharField(max_length=255, blank=False)
+    budget = models.DecimalField(max_digits=10, decimal_places=2, blank=False)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.title
+
+    class Meta:
+        verbose_name = "Project"
+        verbose_name_plural = "Projects"

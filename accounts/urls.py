@@ -1,5 +1,9 @@
 from django.urls import path
 from . import views
+from rest_framework.routers import DefaultRouter
+
+router = DefaultRouter()
+router.register(r"projects", views.ProjectViewSet, basename="project")
 
 urlpatterns = [
     # User endpoints
@@ -16,4 +20,4 @@ urlpatterns = [
     path("token/", views.CustomTokenObtainPairView.as_view(), name="jwt-create"),
     path("token/refresh/", views.CustomTokenRefreshView.as_view(), name="jwt-refresh"),
     path("logout/", views.LogoutView.as_view(), name="logout"),
-]
+] + router.urls

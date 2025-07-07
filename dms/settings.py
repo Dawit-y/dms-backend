@@ -146,7 +146,6 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASS": ["rest_framework.permissions.AllowAny"],
-    "DATETIME_FORMAT": "%d %b %Y",
 }
 
 DJOSER = {
@@ -174,13 +173,14 @@ DJOSER = {
     "SERIALIZERS": {
         "user_create": "accounts.user_serializer.UserCreateSerializer",
         "current_user": "accounts.user_serializer.UserSerializer",
+        "user": "accounts.user_serializer.UserSerializer",
     },
 }
 
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(seconds=60),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=15),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": False,
