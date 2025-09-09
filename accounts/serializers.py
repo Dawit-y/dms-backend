@@ -40,5 +40,13 @@ class DocumentSerializer(serializers.ModelSerializer):
 class ProjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
-        fields = ["id", "title", "budget", "description", "created_at", "updated_at"]
+        fields = [
+            "id",
+            "title",
+            "budget",
+            "status",
+            "description",
+            "created_at",
+            "updated_at",
+        ]
         read_only_fields = ["created_at", "updated_at"]

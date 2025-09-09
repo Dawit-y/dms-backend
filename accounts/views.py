@@ -14,6 +14,8 @@ from .user_serializer import UserSerializer
 from .filters import ProjectFilter
 from .user_serializer import MyTokenObtainPairSerializer
 
+from drf_spectacular.utils import extend_schema
+
 
 @method_decorator(csrf_exempt, name="dispatch")
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -90,6 +92,12 @@ class CustomTokenRefreshView(TokenRefreshView):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class LogoutView(APIView):
+    @extend_schema(
+        request=None,
+        responses={
+            200: {"type": "object", "properties": {"message": {"type": "string"}}}
+        },
+    )
     def post(self, request, *args, **kwargs):
         response = Response(
             {"message": "Logged out successfully"}, status=status.HTTP_200_OK
