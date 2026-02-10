@@ -3,12 +3,24 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework import generics, permissions
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView, status
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView
+from django.contrib.auth.models import Group, Permission
+from rest_framework.permissions import IsAdminUser
 
-from .models import User, Document, Project
+from dms import settings
+from .serializers import (
+    GroupSerializer,
+    PermissionSerializer,
+    ProductSerializer,
+    ProjectPaymentSerializer,
+)
+from .pagination import CustomPagination
+
+
+from .models import Product, ProjectPayment, User, Document, Project
 from .serializers import DocumentSerializer, ProjectSerializer
 from .user_serializer import UserSerializer
 from .filters import ProjectFilter
@@ -37,9 +49,10 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                     key="refresh_token",
                     value=refresh_token,
                     httponly=True,
-                    secure=False,  # Use True in production with HTTPS
+                    secure=not settings.DEBUG,  # Use True in production with HTTPS
                     samesite="Lax",
-                    path="/api/token/refresh",
+                    max_age=7 * 24 * 60 * 60,  # 7 days
+                    path="/",
                 )
         return response
 
@@ -48,45 +61,53 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 class CustomTokenRefreshView(TokenRefreshView):
     def post(self, request, *args, **kwargs):
         refresh_token = request.COOKIES.get("refresh_token")
+
         if not refresh_token:
             return Response(
                 {"detail": "Refresh token not provided."},
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        mutable_data = request.data.copy()
-        mutable_data["refresh"] = refresh_token
-        request._full_data = mutable_data
+        # Pass the refresh token directly to the serializer
+        serializer = self.get_serializer(data={"refresh": refresh_token})
 
-        # Call the parent post method to get the tokens
-        response = super().post(request, *args, **kwargs)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except Exception:
+            return Response(
+                {"detail": "Token is invalid or expired", "code": "token_not_valid"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
-        if response.status_code == 200:
-            # Get user from token
-            access_token = response.data.get("access")
-            if access_token:
-                from rest_framework_simplejwt.tokens import AccessToken
+        response_data = serializer.validated_data
 
-                token = AccessToken(access_token)
-                user_id = token.payload.get("user_id")
+        # Get user from token if access token is present
+        access_token = response_data.get("access")
+        if access_token:
+            from rest_framework_simplejwt.tokens import AccessToken
 
-                if user_id:
-                    user = User.objects.get(id=user_id)
-                    user_data = UserSerializer(user).data
-                    response.data["user"] = user_data
+            token = AccessToken(access_token)
+            user_id = token.payload.get("user_id")
 
-            # Set refresh token as cookie
-            refresh = response.data.pop("refresh", None)
-            if refresh:
-                response.set_cookie(
-                    key="refresh_token",
-                    value=refresh,
-                    httponly=True,
-                    secure=False,  # Set to False in development if HTTPS is not used
-                    samesite="Lax",
-                    max_age=7 * 24 * 60 * 60,
-                    path="/api/token/refresh",
-                )
+            if user_id:
+                user = User.objects.get(id=user_id)
+                user_data = UserSerializer(user).data
+                response_data["user"] = user_data
+
+        response = Response(response_data, status=status.HTTP_200_OK)
+
+        # Set new refresh token as cookie if rotation is enabled
+        refresh = response_data.pop("refresh", None)
+        if refresh:
+            response.set_cookie(
+                key="refresh_token",
+                value=refresh,
+                httponly=True,
+                secure=not settings.DEBUG,
+                samesite="Lax",
+                max_age=7 * 24 * 60 * 60,
+                path="/",
+            )
         return response
 
 
@@ -102,7 +123,7 @@ class LogoutView(APIView):
         response = Response(
             {"message": "Logged out successfully"}, status=status.HTTP_200_OK
         )
-        response.delete_cookie("refresh_token")
+        response.delete_cookie("refresh_token", path="/")
         return response
 
 
@@ -110,12 +131,14 @@ class UserListView(generics.ListCreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = CustomPagination
 
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = User.objects.all()
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = CustomPagination
 
 
 class DocumentListView(generics.ListCreateAPIView):
@@ -144,3 +167,41 @@ class ProjectViewSet(ModelViewSet):
     queryset = Project.objects.all()
     serializer_class = ProjectSerializer
     filterset_class = ProjectFilter
+    pagination_class = CustomPagination
+
+
+class ProductViewSet(ModelViewSet):
+    queryset = Product.objects.all()
+    serializer_class = ProductSerializer
+    pagination_class = CustomPagination
+
+
+class PermissionViewSet(ReadOnlyModelViewSet):
+    """
+    API endpoint that allows listing of permissions.
+    """
+
+    queryset = Permission.objects.all()
+    serializer_class = PermissionSerializer
+    permission_classes = [IsAdminUser]
+
+
+class GroupViewSet(ModelViewSet):
+    """
+    API endpoint that allows groups to be viewed or edited.
+    """
+
+    queryset = Group.objects.all()
+    serializer_class = GroupSerializer
+    permission_classes = [IsAdminUser]
+
+
+class ProjectPaymentViewSet(ModelViewSet):
+    serializer_class = ProjectPaymentSerializer
+    pagination_class = CustomPagination
+
+    def get_queryset(self):
+        return ProjectPayment.objects.filter(project_id=self.kwargs["project__pk"])
+
+    def perform_create(self, serializer):
+        serializer.save(project_id=self.kwargs["project__pk"])

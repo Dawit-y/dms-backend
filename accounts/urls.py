@@ -1,9 +1,18 @@
 from django.urls import path
 from . import views
-from rest_framework.routers import DefaultRouter
+from rest_framework_nested import routers
 
-router = DefaultRouter()
+router = routers.DefaultRouter()
 router.register(r"projects", views.ProjectViewSet, basename="project")
+
+projects_router = routers.NestedSimpleRouter(router, r"projects", lookup="project")
+projects_router.register(
+    r"payments", views.ProjectPaymentViewSet, basename="project-payments"
+)
+
+router.register(r"products", views.ProductViewSet, basename="product")
+router.register(r"permissions", views.PermissionViewSet, basename="permission")
+router.register(r"groups", views.GroupViewSet, basename="group")
 
 urlpatterns = [
     # User endpoints
