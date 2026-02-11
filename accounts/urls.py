@@ -29,4 +29,5 @@ urlpatterns = [
     path("token/", views.CustomTokenObtainPairView.as_view(), name="jwt-create"),
     path("token/refresh/", views.CustomTokenRefreshView.as_view(), name="jwt-refresh"),
     path("logout/", views.LogoutView.as_view(), name="logout"),
+    path("auth/me/", views.CurrentUserView.as_view(), name="current_user"),
 ] + router.urls

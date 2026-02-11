@@ -8,7 +8,8 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.contrib.auth.models import Group, Permission
-from rest_framework.permissions import IsAdminUser
+from rest_framework.permissions import IsAdminUser, DjangoModelPermissions
+from .permissions import FullDjangoModelPermissions
 
 from dms import settings
 from .serializers import (
@@ -35,23 +36,28 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
+
         if response.status_code == status.HTTP_200_OK:
             user = User.objects.get(email=request.data.get("email"))
+
             user_data = UserSerializer(user).data
 
-            # Include user data in the response
-            response.data["user"] = user_data
+            all_permissions = user.get_all_permissions()
+            permissions_list = list(all_permissions)
 
-            # Set refresh token as cookie
+            response.data["user"] = user_data
+            response.data["permissions"] = permissions_list  # <--- HERE
+
+            # Cookie logic (Keep your existing code)
             refresh_token = response.data.pop("refresh", None)
             if refresh_token:
                 response.set_cookie(
                     key="refresh_token",
                     value=refresh_token,
                     httponly=True,
-                    secure=not settings.DEBUG,  # Use True in production with HTTPS
+                    secure=not settings.DEBUG,
                     samesite="Lax",
-                    max_age=7 * 24 * 60 * 60,  # 7 days
+                    max_age=7 * 24 * 60 * 60,
                     path="/",
                 )
         return response
@@ -68,7 +74,6 @@ class CustomTokenRefreshView(TokenRefreshView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        # Pass the refresh token directly to the serializer
         serializer = self.get_serializer(data={"refresh": refresh_token})
 
         try:
@@ -81,7 +86,7 @@ class CustomTokenRefreshView(TokenRefreshView):
 
         response_data = serializer.validated_data
 
-        # Get user from token if access token is present
+        # Get user from token to fetch fresh profile and permissions
         access_token = response_data.get("access")
         if access_token:
             from rest_framework_simplejwt.tokens import AccessToken
@@ -91,12 +96,15 @@ class CustomTokenRefreshView(TokenRefreshView):
 
             if user_id:
                 user = User.objects.get(id=user_id)
-                user_data = UserSerializer(user).data
-                response_data["user"] = user_data
+
+                response_data["user"] = UserSerializer(user).data
+
+                all_permissions = user.get_all_permissions()
+                response_data["permissions"] = list(all_permissions)
 
         response = Response(response_data, status=status.HTTP_200_OK)
 
-        # Set new refresh token as cookie if rotation is enabled
+        # Handle Refresh Token Cookie Rotation
         refresh = response_data.pop("refresh", None)
         if refresh:
             response.set_cookie(
@@ -125,6 +133,20 @@ class LogoutView(APIView):
         )
         response.delete_cookie("refresh_token", path="/")
         return response
+
+
+class CurrentUserView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses={200: UserSerializer})
+    def get(self, request):
+        user = request.user
+        user_data = UserSerializer(user).data
+
+        # Reuse the same logic as login
+        all_permissions = user.get_all_permissions()
+
+        return Response({"user": user_data, "permissions": list(all_permissions)})
 
 
 class UserListView(generics.ListCreateAPIView):
@@ -168,12 +190,14 @@ class ProjectViewSet(ModelViewSet):
     serializer_class = ProjectSerializer
     filterset_class = ProjectFilter
     pagination_class = CustomPagination
+    permission_classes = [FullDjangoModelPermissions]
 
 
 class ProductViewSet(ModelViewSet):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
     pagination_class = CustomPagination
+    permission_classes = [DjangoModelPermissions]
 
 
 class PermissionViewSet(ReadOnlyModelViewSet):
